@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="MovieFlix — Browser hacker terminal for movies & TV streaming via VLC." />
+  <meta name="theme-color" content="#0a0a0a" />
+  <title>MovieFlix | Hacker Terminal</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <!-- xterm.js v5 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.min.js"></script>
+
+  <style>
+/* ══════════════════════════════════════════════════════════════
+   RESET & TOKENS
+══════════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --g:      #00ff41;
+  --c:      #00d4ff;
+  --y:      #ffd700;
+  --r:      #ff0040;
+  --dg:     #0a5f1c;
+  --bg:     #0a0a0a;
+  --bg2:    #0d0d0d;
+  --bdr:    rgba(0,255,65,.18);
+  --glow:   0 0 10px rgba(0,255,65,.45);
+  --font:   'JetBrains Mono','Fira Code','Courier New',monospace;
+
+  /* layout heights */
+  --hh:     42px;   /* header */
+  --uh:     0px;    /* url strip (dynamic) */
+}
+
+html, body {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  width: 100%; height: 100%;
+  background: var(--bg);
+  color: var(--g);
+  font-family: var(--font);
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   APP SHELL — strict flex column, zero overflow
+══════════════════════════════════════════════════════════════ */
+#app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HEADER — never wraps, never overflows
+══════════════════════════════════════════════════════════════ */
+#hdr {
+  flex-shrink: 0;
+  height: var(--hh);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--bdr);
+  gap: 8px;
+  overflow: hidden;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.logo-icon {
+  color: var(--g);
+  font-size: 16px;
+  letter-spacing: -2px;
+  text-shadow: var(--glow);
+  flex-shrink: 0;
+}
+
+.logo-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--g);
+  text-shadow: var(--glow);
+  white-space: nowrap;
+}
+
+.logo-tag {
+  font-size: 9px;
+  color: var(--dg);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.hdr-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Status pill */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(255,255,255,.06);
+  border-radius: 20px;
+  padding: 3px 9px;
+  background: rgba(255,255,255,.02);
+}
+
+#dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #333;
+  transition: background .3s, box-shadow .3s;
+}
+#dot.on  { background: var(--g); box-shadow: 0 0 7px var(--g); animation: blink 2.5s infinite; }
+#dot.err { background: var(--r); box-shadow: 0 0 7px var(--r); }
+
+#stTxt {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #555;
+  white-space: nowrap;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* Copy button */
+#hdrCopy {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  background: rgba(0,255,65,.07);
+  border: 1px solid rgba(0,255,65,.38);
+  color: var(--g);
+  font-family: var(--font);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .8px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, box-shadow .15s;
+}
+#hdrCopy.show { display: flex; animation: fadein .3s ease; }
+#hdrCopy:hover { background: rgba(0,255,65,.15); box-shadow: var(--glow); }
+#hdrCopy.ok { border-color: var(--c); color: var(--c); }
+
+@keyframes fadein { from{opacity:0;transform:translateY(-3px)} to{opacity:1;transform:none} }
+
+/* ══════════════════════════════════════════════════════════════
+   TERMINAL WRAP — fills all remaining space
+══════════════════════════════════════════════════════════════ */
+#tw {
+  flex: 1;
+  min-height: 0;     /* key: lets flex child shrink below content size */
+  position: relative;
+  overflow: hidden;
+  padding: 5px 4px 2px 7px;
+}
+
+/* CRT scanline overlay */
+#tw::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent, transparent 2px,
+    rgba(0,255,65,.011) 2px, rgba(0,255,65,.011) 4px
+  );
+  pointer-events: none;
+  z-index: 5;
+}
+
+#terminal { width: 100%; height: 100%; }
+.xterm { height: 100%; }
+.xterm-viewport { 
+  overflow-y: auto !important;
+  touch-action: pan-y !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   URL CAPTURE STRIP — slides in below terminal, zero overlap
+   Part of the flex flow → terminal shrinks to make room.
+══════════════════════════════════════════════════════════════ */
+#urlStrip {
+  flex-shrink: 0;
+  max-height: 0;
+  overflow: hidden;
+  background: linear-gradient(135deg, #060f06, #081408);
+  border-top: 1px solid rgba(0,255,65,.25);
+  transition: max-height .25s ease;
+}
+#urlStrip.show { max-height: 72px; }
+
+.url-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  overflow: hidden;
+}
+
+.url-badge {
+  font-size: 8px;
+  letter-spacing: 1.5px;
+  color: var(--dg);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#urlTxt {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  color: var(--y);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.url-acts {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.url-acts button,
+.url-acts a {
+  font-family: var(--font);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  padding: 4px 9px;
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  transition: background .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ub-c { background: rgba(0,255,65,.08); border: 1px solid rgba(0,255,65,.38); color: var(--g); }
+.ub-c:hover,.ub-c:active { background: rgba(0,255,65,.18); }
+.ub-c.ok { border-color: var(--c); color: var(--c); }
+.ub-o { background: rgba(255,215,0,.06); border: 1px solid rgba(255,215,0,.32); color: var(--y); }
+.ub-o:hover,.ub-o:active { background: rgba(255,215,0,.14); }
+.ub-x { background: transparent; border: 1px solid #282828; color: #444; }
+.ub-x:hover,.ub-x:active { border-color: var(--r); color: var(--r); }
+
+/* ══════════════════════════════════════════════════════════════
+   RESPONSIVE BREAKPOINTS
+══════════════════════════════════════════════════════════════ */
+@media (max-width: 640px) {
+  :root { --hh: 38px; }
+
+  .logo-name { font-size: 12px; letter-spacing: 2px; }
+  .logo-tag  { display: none; }
+  .logo-icon { font-size: 13px; }
+
+  #hdr    { padding: 0 10px; gap: 6px; }
+  #hdrCopy { font-size: 9px; padding: 4px 8px; }
+  #tw     { padding: 3px 2px 2px 5px; }
+}
+
+@media (max-width: 360px) {
+  .logo-name { font-size: 11px; letter-spacing: 1px; }
+  #hdrCopy   { padding: 3px 6px; font-size: 8px; }
+  .status    { padding: 2px 7px; }
+}
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ HEADER ═══ -->
+  <header id="hdr">
+    <div class="logo">
+      <span class="logo-icon">█▓▒</span>
+      <span class="logo-name">MOVIEFLIX</span>
+      <span class="logo-tag">HACKER TERMINAL</span>
+    </div>
+    <div class="hdr-r">
+      <button id="hdrCopy" title="Copy stream URL" onclick="doCopy()">⎘ COPY URL</button>
+      <div class="status">
+        <span id="dot"></span>
+        <span id="stTxt">CONNECTING</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══ TERMINAL ═══ -->
+  <div id="tw">
+    <div id="terminal"></div>
+  </div>
+
+  <!-- ═══ URL STRIP (slides in below terminal — part of flow, no overlap) ═══ -->
+  <div id="urlStrip">
+    <div class="url-inner">
+      <span class="url-badge">⚡&nbsp;STREAM</span>
+      <span id="urlTxt" onclick="doCopy()" title="Click to copy"></span>
+      <div class="url-acts">
+        <button class="ub-c" id="sCopy" onclick="doCopy()">⎘ COPY</button>
+        <a      class="ub-o" id="sBrowser" href="#" target="_blank" rel="noopener">▶ PLAY VIDEO</a>
+        <button class="ub-x" onclick="closeStrip()">✕</button>
+      </div>
+    </div>
+  </div>
+
+  </div>
+
+</div><!-- #app -->
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   DEVICE DETECTION
+══════════════════════════════════════════════════════════════════════ */
+const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+                 || window.innerWidth <= 640;
+
+/* ══════════════════════════════════════════════════════════════════════
+   xterm.js — terminal instance
+══════════════════════════════════════════════════════════════════════ */
+const term = new Terminal({
+  cursorBlink:       true,
+  cursorStyle:       'block',
+  fontFamily:        "'JetBrains Mono','Fira Code','Courier New',monospace",
+  fontSize:          isMobile ? 11 : 14,
+  lineHeight:        1.2,
+  letterSpacing:     0,
+  scrollback:        5000,
+  allowTransparency: false,
+  allowProposedApi:  true,
+  macOptionIsMeta:   true,
+  scrollSensitivity: 8,
+  theme: {
+    background:          '#0a0a0a',
+    foreground:          '#00ff41',
+    cursor:              '#00ff41',
+    cursorAccent:        '#0a0a0a',
+    selectionBackground: 'rgba(0,255,65,.2)',
+    black:   '#0a0a0a', brightBlack:   '#333333',
+    red:     '#ff0040', brightRed:     '#ff4060',
+    green:   '#00ff41', brightGreen:   '#33ff66',
+    yellow:  '#ffd700', brightYellow:  '#ffe040',
+    blue:    '#00d4ff', brightBlue:    '#40e0ff',
+    magenta: '#ff00ff', brightMagenta: '#ff40ff',
+    cyan:    '#00d4ff', brightCyan:    '#40e0ff',
+    white:   '#cccccc', brightWhite:   '#ffffff',
+  },
+});
+
+const fitAddon = new FitAddon.FitAddon();
+const wlAddon  = new WebLinksAddon.WebLinksAddon();
+term.loadAddon(fitAddon);
+term.loadAddon(wlAddon);
+term.open(document.getElementById('terminal'));
+fitAddon.fit();
+
+/* ══════════════════════════════════════════════════════════════════════
+   WebSocket — connection + auto-reconnect
+══════════════════════════════════════════════════════════════════════ */
+const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+let ws, lastUrl = '', retryDelay = 1200;
+
+function setSt(cls, txt) {
+  document.getElementById('dot').className    = cls;
+  document.getElementById('stTxt').textContent = txt;
+}
+
+function connect() {
+  setSt('', 'CONNECTING');
+  ws = new WebSocket(`${proto}://${location.host}/terminal`);
+
+  ws.onopen = () => {
+    setSt('on', 'ONLINE');
+    retryDelay = 1200;
+    // Initial size handshake — server adapts tables/banner to this width
+    const d = fitAddon.proposeDimensions();
+    ws.send(JSON.stringify({ t: 'size', c: d ? d.cols : term.cols, r: d ? d.rows : term.rows }));
+  };
+
+  ws.onmessage = ({ data }) => {
+    let output = data;
+
+    // Extract StreamURL
+    const mUrl = output.match(/\x1b\]1337;StreamURL=([^\x07]+)\x07/);
+    if (mUrl) {
+      activateUrl(mUrl[1]);
+      output = output.replace(/\x1b\]1337;StreamURL=[^\x07]+\x07/g, '');
+    }
+
+    if (output) term.write(output);
+  };
+
+  ws.onclose = () => {
+    setSt('err', 'OFFLINE');
+    term.write(`\r\n\x1b[31m[ Session ended — reconnecting in ${(retryDelay/1000).toFixed(0)}s ]\x1b[0m\r\n`);
+    setTimeout(connect, retryDelay);
+    retryDelay = Math.min(retryDelay * 1.5, 12000);
+  };
+
+  ws.onerror = () => setSt('err', 'ERROR');
+}
+
+connect();
+
+/* ══════════════════════════════════════════════════════════════════════
+   INPUT HANDLING
+   Desktop & Mobile → xterm.js natively handles input via hidden textarea
+══════════════════════════════════════════════════════════════════════ */
+
+term.onKey(({ key }) => {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(key);
+  }
+});
+
+// Focus terminal to bring up keyboard on tap
+document.getElementById('tw').addEventListener('click', () => {
+  term.focus();
+});
+document.getElementById('tw').addEventListener('touchend', (e) => {
+  if (isMobile) { 
+    // Don't preventDefault here to allow native scrolling, but focus term
+    term.focus(); 
+  }
+}, { passive: true });
+
+/* ══════════════════════════════════════════════════════════════════════
+   RESIZE & KEYBOARD HANDLING
+══════════════════════════════════════════════════════════════════════ */
+let resizeTid;
+function doResize() {
+  clearTimeout(resizeTid);
+  resizeTid = setTimeout(() => {
+    fitAddon.fit();
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ t: 'resize', c: term.cols, r: term.rows }));
+    }
+  }, 40);
+}
+
+new ResizeObserver(doResize).observe(document.getElementById('tw'));
+window.addEventListener('orientationchange', () => setTimeout(doResize, 350));
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    document.getElementById('app').style.height = window.visualViewport.height + 'px';
+    setTimeout(() => {
+      term.scrollToBottom();
+      doResize();
+    }, 50);
+  });
+}
+
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   URL STRIP — appears below terminal when stream URL is detected
+══════════════════════════════════════════════════════════════════════ */
+function activateUrl(url) {
+  lastUrl = url;
+  document.getElementById('urlTxt').textContent = url;
+  document.getElementById('sBrowser').href      = url;
+  
+  const strip = document.getElementById('urlStrip');
+  strip.classList.add('show');
+
+  const hb = document.getElementById('hdrCopy');
+  hb.classList.add('show');
+
+  // Refit after strip slides in (max-height transition = 250ms)
+  setTimeout(doResize, 280);
+}
+
+function closeStrip() {
+  document.getElementById('urlStrip').classList.remove('show');
+  setTimeout(doResize, 280);  // refit after strip slides out
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   COPY TO CLIPBOARD
+══════════════════════════════════════════════════════════════════════ */
+async function doCopy() {
+  if (!lastUrl) return;
+  try {
+    await navigator.clipboard.writeText(lastUrl);
+  } catch {
+    // Fallback for older browsers / non-HTTPS
+    const ta = document.createElement('textarea');
+    Object.assign(ta.style, { position:'fixed', opacity:'0', top:'0', left:'0' });
+    ta.value = lastUrl;
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    try { document.execCommand('copy'); } catch {}
+    document.body.removeChild(ta);
+  }
+  // Visual confirmation
+  const hb = document.getElementById('hdrCopy');
+  const sb = document.getElementById('sCopy');
+  [hb, sb].forEach(el => el.classList.add('ok'));
+  hb.textContent = '✔ COPIED';
+  sb.textContent = '✔ COPIED';
+  setTimeout(() => {
+    hb.classList.remove('ok'); hb.innerHTML = '⎘ COPY URL';
+    sb.classList.remove('ok'); sb.textContent = '⎘ COPY';
+  }, 2000);
+}
+</script>
+</body>
+</html>

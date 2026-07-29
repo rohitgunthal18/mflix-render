@@ -1,0 +1,10 @@
+flask>=3.0.0
+flask-sock>=0.7.0
+requests>=2.31.0
+yt-dlp>=2024.1.0
+rich>=13.7.0
+pyfiglet>=1.0.2
+gunicorn>=21.2.0
+gevent>=23.9.0
+gevent-websocket>=0.10.1
+
