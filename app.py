@@ -3,11 +3,7 @@ MovieFlix Web Terminal — Flask + WebSocket backend
 Browser-based terminal powered by xterm.js. No Playwright.
 Fits Render free plan (512 MB RAM). Fully responsive tables.
 """
-# Gevent monkey-patch must be first
-try:
-    from gevent import monkey; monkey.patch_all()
-except ImportError:
-    pass
+
 
 import io, json, os, random, time, threading
 import requests
