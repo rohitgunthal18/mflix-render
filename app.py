@@ -24,7 +24,13 @@ import pyfiglet
 
 import moviesflix_core as core
 
+# ── Flask ─────────────────────────────────────────────────────────────────────
+app  = Flask(__name__)
+sock = Sock(app)
+
 # ── Keep-Alive (Prevents Render Free Tier Sleep) ──────────────────────────────
+_keepalive_started = False
+
 def _keep_alive():
     """Periodically ping the application URL every 10 minutes to stay awake 24/7."""
     time.sleep(15)  # Wait for server startup
@@ -38,11 +44,12 @@ def _keep_alive():
             pass
         time.sleep(600)  # Ping every 10 minutes (Render sleeps after 15m)
 
-threading.Thread(target=_keep_alive, daemon=True).start()
-
-# ── Flask ─────────────────────────────────────────────────────────────────────
-app  = Flask(__name__)
-sock = Sock(app)
+@app.before_request
+def _start_keepalive_once():
+    global _keepalive_started
+    if not _keepalive_started:
+        _keepalive_started = True
+        threading.Thread(target=_keep_alive, daemon=True).start()
 
 # ── Palette ───────────────────────────────────────────────────────────────────
 G  = "#00ff41"
