@@ -132,6 +132,7 @@ class TerminalSession:
                         self.cols = max(40, min(220, int(msg.get('c', self.cols))))
                         self.rows = max(10, min(60,  int(msg.get('r', self.rows))))
                         self.console._width = self.cols
+                        continue
                     elif msg.get('t') == 'ping':
                         continue
                 except: pass
