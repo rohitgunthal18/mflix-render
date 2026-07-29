@@ -129,7 +129,8 @@ class TerminalSession:
                         self.cols = max(40, min(220, int(msg.get('c', self.cols))))
                         self.rows = max(10, min(60,  int(msg.get('r', self.rows))))
                         self.console._width = self.cols
-                    continue
+                    elif msg.get('t') == 'ping':
+                        continue
                 except: pass
             for ch in data: self._ibuf.append(ch)
             if self._ibuf: return self._ibuf.pop(0)
@@ -615,9 +616,7 @@ def terminal_ws(ws):
                 rows = max(10, min(60,  int(msg.get('r', 24))))
     except Exception: pass
     
-    # We must push the request context so request.host_url is available to the socket thread
-    with app.request_context({'wsgi.url_scheme': 'http', 'SERVER_NAME': 'localhost', 'SERVER_PORT': '5000', 'REQUEST_METHOD': 'GET'}):
-        TerminalSession(ws, cols=cols, rows=rows).run()
+    TerminalSession(ws, cols=cols, rows=rows).run()
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))

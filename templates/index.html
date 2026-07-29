@@ -398,6 +398,8 @@ function setSt(cls, txt) {
   document.getElementById('stTxt').textContent = txt;
 }
 
+let pingInterval;
+
 function connect() {
   setSt('', 'CONNECTING');
   ws = new WebSocket(`${proto}://${location.host}/terminal`);
@@ -408,6 +410,14 @@ function connect() {
     // Initial size handshake — server adapts tables/banner to this width
     const d = fitAddon.proposeDimensions();
     ws.send(JSON.stringify({ t: 'size', c: d ? d.cols : term.cols, r: d ? d.rows : term.rows }));
+
+    // Send heartbeat ping every 15s to keep WebSocket connection alive through proxies
+    clearInterval(pingInterval);
+    pingInterval = setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ t: 'ping' }));
+      }
+    }, 15000);
   };
 
   ws.onmessage = ({ data }) => {
@@ -424,6 +434,7 @@ function connect() {
   };
 
   ws.onclose = () => {
+    clearInterval(pingInterval);
     setSt('err', 'OFFLINE');
     term.write(`\r\n\x1b[31m[ Session ended — reconnecting in ${(retryDelay/1000).toFixed(0)}s ]\x1b[0m\r\n`);
     setTimeout(connect, retryDelay);
