@@ -451,9 +451,9 @@ connect();
    Desktop & Mobile → xterm.js natively handles input via hidden textarea
 ══════════════════════════════════════════════════════════════════════ */
 
-term.onKey(({ key }) => {
+term.onData((data) => {
   if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(key);
+    ws.send(data);
   }
 });
 
