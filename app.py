@@ -9,7 +9,8 @@ try:
 except ImportError:
     pass
 
-import io, json, os, random, time
+import io, json, os, random, time, threading
+import requests
 
 from flask import Flask, render_template
 from flask_sock import Sock
@@ -22,6 +23,22 @@ from rich.rule import Rule
 import pyfiglet
 
 import moviesflix_core as core
+
+# ── Keep-Alive (Prevents Render Free Tier Sleep) ──────────────────────────────
+def _keep_alive():
+    """Periodically ping the application URL every 10 minutes to stay awake 24/7."""
+    time.sleep(15)  # Wait for server startup
+    url = os.environ.get("RENDER_EXTERNAL_URL") or os.environ.get("SELF_URL")
+    if not url:
+        return
+    while True:
+        try:
+            requests.get(url, timeout=10)
+        except Exception:
+            pass
+        time.sleep(600)  # Ping every 10 minutes (Render sleeps after 15m)
+
+threading.Thread(target=_keep_alive, daemon=True).start()
 
 # ── Flask ─────────────────────────────────────────────────────────────────────
 app  = Flask(__name__)
